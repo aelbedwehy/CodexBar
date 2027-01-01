@@ -237,6 +237,10 @@ extension StatusItemController {
             self.noteIconPerfRender(skipped: true)
             return true
         }
+        if self.shouldMergeIcons, let cached = self.applyClaudeQuota(to: self.statusItem) {
+            self.noteIconPerfRender(skipped: cached)
+            return cached
+        }
         let rows = self.stackedMergeIconProvidersIfActive()
         if let rows,
            let result = self.applyStoredStackedMenuBarLayoutIfNeeded(rows: rows)
@@ -340,6 +344,10 @@ extension StatusItemController {
         merged: Bool) -> Bool
     {
         guard let button = statusItem.button else { return false }
+        if !merged, provider == .claude, let cached = self.applyClaudeQuota(to: statusItem) {
+            self.noteIconPerfRender(skipped: cached)
+            return cached
+        }
         if !merged {
             self.updateMenuBarSourceDescription(for: button, providers: [provider])
         }

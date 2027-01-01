@@ -55,7 +55,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
         case merged
         case provider(ProviderInstanceID)
         case codexPin(UUID)
-        case claudeQuota
 
         var autosaveName: String {
             switch self {
@@ -63,8 +62,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
                 "codexbar-merged"
             case let .provider(provider):
                 "codexbar-\(provider.rawValue)"
-            case .claudeQuota:
-                "codexbar-claude-quota"
             case let .codexPin(id):
                 "codexbar-codex-pin-\(id.uuidString)"
             }
@@ -76,8 +73,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
                 StatusItemController.statusItemAccessibilityIdentifierPrefix
             case let .provider(provider):
                 "\(StatusItemController.statusItemAccessibilityIdentifierPrefix).\(provider.rawValue)"
-            case .claudeQuota:
-                "\(StatusItemController.statusItemAccessibilityIdentifierPrefix).claude-quota"
             case let .codexPin(id):
                 "\(StatusItemController.statusItemAccessibilityIdentifierPrefix).codex.\(id.uuidString)"
             }
@@ -141,7 +136,8 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
     let menuRefreshEnabledForController: Bool
     var statusItem: NSStatusItem
     var statusItems: [ProviderInstanceID: NSStatusItem] = [:]
-    var claudeQuotaItem: NSStatusItem?
+    var claudeQuotaImage: NSImage?
+    weak var claudeQuotaButton: NSStatusBarButton?
     var claudeQuotaResetTask: Task<Void, Never>?
     var claudeQuotaDisplay: [ClaudeQuotaNumbers.Column] = []
     var codexPinItems: [UUID: NSStatusItem] = [:]
@@ -500,7 +496,13 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
     func handleObservedStoreMenuChange() {
         self.observeStoreChanges()
         self.updatePersistentRefreshItemsEnabled()
-        self.renderClaudeQuota()
+        if self.prepareClaudeQuota() {
+            if self.shouldMergeIcons {
+                self.applyIcon(phase: nil)
+            } else {
+                self.applyIcon(for: .claude, phase: nil)
+            }
+        }
         if self.renderCodexPins() { self.scheduleMenuBarCountdownRefreshIfNeeded() }
         let rootOpenHandledReadiness = self.consumeRootOpenHandledMenuObservationIfNeeded()
         // `refreshOpenMenus` is only consulted when a menu is currently open.
@@ -649,7 +651,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
     func updateIcons(precomputedStoreIconSignature: String? = nil) {
         guard !self.hasPreparedForAppShutdown else { return }
         MainThreadActivityBreadcrumb.push("updateIcons")
-        self.renderClaudeQuota()
+        self.prepareClaudeQuota()
         self.renderCodexPins()
         self.scheduleMenuBarCountdownRefreshIfNeeded()
         self.lastObservedStoreIconWorkSignature = precomputedStoreIconSignature ?? self.storeIconObservationSignature()

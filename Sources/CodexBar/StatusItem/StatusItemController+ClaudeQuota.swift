@@ -48,18 +48,22 @@ extension StatusItemController {
         self.claudeQuotaResetTask?.cancel()
         self.claudeQuotaResetTask = nil
         self.claudeQuotaDisplay = []
-        guard let item = self.claudeQuotaItem else { return }
-        self.claudeQuotaItem = nil
-        self.removeStatusItemPreservingPlacement(item)
+        self.claudeQuotaImage = nil
+        self.claudeQuotaButton?.toolTip = nil
+        self.claudeQuotaButton?.setAccessibilityValue(nil)
+        self.claudeQuotaButton = nil
     }
 
-    func renderClaudeQuota(force: Bool = false) {
-        guard !SettingsStore.isRunningTests, !self.hasPreparedForAppShutdown else { return }
+    /// Build the image on account changes, never on individual animation frames.
+    @discardableResult
+    func prepareClaudeQuota(force: Bool = false) -> Bool {
+        guard !SettingsStore.isRunningTests, !self.hasPreparedForAppShutdown else { return false }
         guard self.settings.claudeQuotaPreset, self.store.isEnabled(.claude),
               self.settings.effectiveSelectedTokenAccount(for: .claude) != nil
         else {
+            guard self.claudeQuotaImage != nil else { return false }
             self.removeClaudeQuota()
-            return
+            return true
         }
         let accounts = self.settings.tokenAccounts(for: .claude)
         let snapshots = self.store.validTokenAccountSnapshots(provider: .claude, accounts: accounts)
@@ -76,45 +80,49 @@ extension StatusItemController {
                 quota: readings[account.id] ?? ClaudeSessionBar(session: nil, weekly: nil),
                 nextReset: reset)
         }
-        guard !columns.isEmpty else { return self.removeClaudeQuota() }
-        guard force || self.claudeQuotaDisplay != columns else { return }
+        guard force || self.claudeQuotaDisplay != columns else { return false }
+        guard !columns.isEmpty else {
+            self.removeClaudeQuota()
+            return true
+        }
         self.claudeQuotaDisplay = columns
-        let item = self.claudeQuotaItem ?? Self.makeStatusItem(
-            create: self.statusBar.statusItem(withLength:),
-            identity: .claudeQuota,
-            defaults: self.settings.userDefaults,
-            legacyDefaultItemIndex: nil,
-            onCreated: { self.claudeQuotaItem = $0 })
-        let summary = columns.map(\.summary).joined(separator: "\n")
-        let image = ClaudeQuotaNumbers.image(for: columns.map(\.quota))
-        item.length = image.size.width + 10
-        item.button?.imagePosition = .imageOnly
-        item.button?.image = image
-        item.button?.toolTip = summary
-        item.button?.setAccessibilityTitle("Claude")
-        item.button?.setAccessibilityValue(summary)
-        item.button?.target = self
-        item.button?.action = #selector(self.openClaudeQuota)
+        self.claudeQuotaImage = ClaudeQuotaNumbers.image(for: columns.map(\.quota))
         self.claudeQuotaResetTask?.cancel()
         if let reset = columns.compactMap(\.nextReset).min() {
             self.claudeQuotaResetTask = Task { @MainActor [weak self] in
                 do {
                     try await Task.sleep(for: .seconds(reset.timeIntervalSince(now)))
                 } catch { return }
-                self?.renderClaudeQuota()
+                self?.updateIcons()
             }
         }
+        return true
     }
 
-    @objc private func openClaudeQuota() {
-        if self.shouldMergeIcons {
-            self.settings.mergedMenuLastSelectedWasOverview = false
-            self.selectedMenuProvider = UsageProvider.claude.instanceID
-            self.lastMenuProvider = UsageProvider.claude.instanceID
-            self.refreshProviderSelectionDependentUI()
-            self.openMenuFromShortcut()
-        } else {
-            self.statusItems[UsageProvider.claude.instanceID]?.button?.performClick(nil)
+    /// Preserve the original status item's menu, autosave name and accessibility identity.
+    func applyClaudeQuota(to item: NSStatusItem) -> Bool? {
+        guard let image = self.claudeQuotaImage, let button = item.button else { return nil }
+        if button.image === image, self.claudeQuotaButton === button { return true }
+        if self.claudeQuotaButton !== button {
+            self.claudeQuotaButton?.toolTip = nil
+            self.claudeQuotaButton?.setAccessibilityValue(nil)
+            self.claudeQuotaButton = button
         }
+        if item === self.statusItem {
+            self.lastAppliedMergedIconRenderSignature = nil
+        } else {
+            self.lastAppliedProviderIconRenderSignatures[UsageProvider.claude.instanceID] = nil
+        }
+        let summary = self.claudeQuotaDisplay.map(\.summary).joined(separator: "\n")
+        item.length = image.size.width + 10
+        button.title = ""
+        button.imagePosition = .imageOnly
+        button.image = image
+        button.toolTip = summary
+        button.setAccessibilityHelp(nil)
+        button.setAccessibilityValue(summary)
+        button.setAccessibilityTitle(Self.statusItemAccessibilityTitle(
+            isDebugApp: Self.isDebugApp(bundleIdentifier: Bundle.main.bundleIdentifier)))
+        return false
     }
 }
