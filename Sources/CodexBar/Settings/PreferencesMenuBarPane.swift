@@ -85,8 +85,10 @@ struct MenuBarPane: View {
                         Text(L("Session") + " / " + L("Weekly"))
                         Spacer()
                         Image(nsImage: ClaudeQuotaNumbers.image(for: [
-                            .init(session: 93, weekly: 23), .init(session: 0, weekly: 0),
-                            .init(session: 44, weekly: 98), .init(session: 25, weekly: 63),
+                            .init(initial: "A", quota: .init(session: 93, weekly: 23)),
+                            .init(initial: "B", quota: .init(session: 0, weekly: 0)),
+                            .init(initial: "C", quota: .init(session: 100, weekly: 6)),
+                            .init(initial: "D", quota: .init(session: 25, weekly: 63)),
                         ]))
                     }
                 }
