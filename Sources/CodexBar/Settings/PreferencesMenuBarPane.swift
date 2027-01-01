@@ -74,6 +74,24 @@ struct MenuBarPane: View {
                 SettingsSectionFooter(Self.layoutFooterText(for: self.settings.menuBarIconStyle))
             }
 
+            Section(L("Accounts")) {
+                SettingsMenuPicker(
+                    selection: self.$settings.claudeQuotaPreset,
+                    options: [false, true],
+                    label: { SettingsRowLabel(L("menu_bar_layout_preset"), subtitle: L("Usage remaining")) },
+                    optionLabel: { enabled in Text(enabled ? "Claude" : L("Disabled")) })
+                if self.settings.claudeQuotaPreset {
+                    HStack {
+                        Text(L("Session") + " / " + L("Weekly"))
+                        Spacer()
+                        Image(nsImage: ClaudeQuotaNumbers.image(for: [
+                            .init(session: 93, weekly: 23), .init(session: 0, weekly: 0),
+                            .init(session: 44, weekly: 98), .init(session: 25, weekly: 63),
+                        ]))
+                    }
+                }
+            }
+
             Section(L("section_combined_icon")) {
                 let presentation = self.mergedIconPresentation
                 Toggle(

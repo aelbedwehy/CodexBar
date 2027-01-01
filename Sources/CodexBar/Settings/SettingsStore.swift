@@ -346,6 +346,10 @@ final class SettingsStore {
         didSet { self.persistFlag(self.costComparisonPeriodsEnabled, key: "costComparisonPeriodsEnabled") }
     }
 
+    var claudeQuotaPreset: Bool {
+        didSet { self.persistFlag(self.claudeQuotaPreset, key: "claudeQuotaPreset") }
+    }
+
     var hidePersonalInfo: Bool {
         didSet { self.persistFlag(self.hidePersonalInfo, key: "hidePersonalInfo") }
     }
@@ -614,6 +618,8 @@ final class SettingsStore {
         self.menuBarLayoutMonospacedDigits = userDefaults.bool(forKey: "menuBarLayoutMonospacedDigits")
         self.menuBarLayoutShowWindowLabels = userDefaults.storedBool("menuBarLayoutShowWindowLabels", fallback: true)
         self.costComparisonPeriodsEnabled = userDefaults.storedBool("costComparisonPeriodsEnabled")
+        self.claudeQuotaPreset = userDefaults.storedBool(
+            "claudeQuotaPreset", fallback: Bundle.main.bundleIdentifier == "local.codexbar.vps")
         self.hidePersonalInfo = userDefaults.storedBool("hidePersonalInfo")
         self.randomBlinkEnabled = userDefaults.storedBool("randomBlinkEnabled")
         // Model-scoped weekly rows are opt-in: a fresh install keeps widgets on the standard quota lanes.

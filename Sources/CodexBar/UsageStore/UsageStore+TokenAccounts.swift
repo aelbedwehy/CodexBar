@@ -492,7 +492,8 @@ extension UsageStore {
             self.reconcileSelectedTokenAccountSnapshotBeforeRefresh(provider: provider, accounts: accounts)
             return
         }
-        let limitedAccounts = self.limitedTokenAccounts(accounts, selected: selectedAccount)
+        let limitedAccounts = provider == .claude && self.settings.claudeQuotaPreset
+            ? accounts : self.limitedTokenAccounts(accounts, selected: selectedAccount)
 
         // Capture the prior per-account snapshot state so we can preserve last-good
         // data when an in-flight refresh is cancelled (e.g. menu tab switches). Without

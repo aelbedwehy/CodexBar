@@ -93,6 +93,7 @@ extension StatusItemController {
     }
 
     private func removeShutdownStatusItems() {
+        self.removeClaudeQuota()
         self.syncCodexPins([])
         for item in [self.statusItem] + Array(self.statusItems.values) {
             item.menu = nil

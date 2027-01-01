@@ -291,6 +291,7 @@ extension StatusItemController {
 
     @objc func refreshStatusItemContentForColorMode() {
         guard !self.hasPreparedForAppShutdown else { return }
+        self.renderClaudeQuota(force: true)
         self.renderCodexPins()
         let hasRichImage = ([self.statusItem] + Array(self.statusItems.values))
             .contains { $0.isVisible && $0.button?.image?.isTemplate == false }
